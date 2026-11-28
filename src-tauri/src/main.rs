@@ -382,10 +382,10 @@ fn handle_sync_rpc(app: &AppHandle, state: &AppState, action: &str, params: &Val
             let macro_slot = parse_macro_from_params(params)?;
             let idx = macro_slot.slot;
             inner.config.macros[idx] = macro_slot;
+            let macros = inner.config.macros.clone();
             if inner.demo_mode {
-                inner.demo.set_macros(inner.config.macros.clone());
+                inner.demo.set_macros(macros);
             } else {
-                let macros = inner.config.macros.clone();
                 let client = ensure_hardware(&mut inner)?;
                 client.set_macros(&macros).map_err(|e| e.to_string())?;
             }
@@ -846,9 +846,11 @@ fn spawn_hardware_monitor(app: AppHandle, session: Arc<Mutex<SessionInner>>) {
                         if !events.is_empty() || bat_update.is_some() {
                             let snap = client.snapshot_state(&colors, active_profile);
                             active_dpi_update = Some(snap.active_dpi);
-                            tray_snapshot = Some(snap.clone());
-                            inner.last_state = Some(snap);
+                            tray_snapshot = Some(snap);
                         }
+                    }
+                    if let Some(snap) = tray_snapshot.as_ref() {
+                        inner.last_state = Some(snap.clone());
                     }
                 }
             }
