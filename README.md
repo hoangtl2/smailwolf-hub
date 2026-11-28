@@ -77,6 +77,14 @@ Chạy toàn bộ unit test giao thức (thuần Rust, không cần cắm chuộ
 cargo test -p smailwolf-core --verbose
 ```
 
+Nếu chạy thử trên **Linux** với chuột thật (2.4GHz / USB-C), cần cấp quyền `udev` cho `/dev/hidraw*` để mở không cần `sudo`:
+
+```bash
+sudo cp packaging/99-smailwolf-hub.rules /etc/udev/rules.d/99-smailwolf-hub.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+# Sau đó rút đầu thu 2.4GHz / cáp USB ra cắm lại 1 lần
+```
+
 ---
 
 ## 📄 Giấy phép

@@ -1,29 +1,57 @@
 //! Cross-platform `hidapi` discovery and 64-byte HID transport for Windows & Linux.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::ffi::CString;
+use std::time::{Duration, Instant};
 
 use hidapi::{HidApi, HidDevice};
 use smailwolf_core::models::HidDeviceInfo;
 use smailwolf_core::protocol::{
     parse_async_event, strip_report_id, AsyncMouseEvent, HidTransport, ProtocolError, PACKET_SIZE,
+    REPORT_ID,
 };
 use smailwolf_core::registry::{
     infer_is_wireless, is_supported_hid_interface, normalize_product_name, resolve_model_name,
     VID_YJX_WIRED,
 };
 
+#[cfg(target_os = "linux")]
+fn linux_sysfs_matches_control(path: &str) -> bool {
+    use smailwolf_core::registry::{descriptor_has_usage, CONTROL_USAGE, CONTROL_USAGE_PAGE};
+
+    let Some(node) = std::path::Path::new(path).file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if !node.starts_with("hidraw") {
+        return false;
+    }
+    let desc_path = format!("/sys/class/hidraw/{node}/device/report_descriptor");
+    match std::fs::read(desc_path) {
+        Ok(bytes) => descriptor_has_usage(&bytes, CONTROL_USAGE_PAGE, CONTROL_USAGE),
+        Err(_) => false,
+    }
+}
+
 /// Enumerate all connected Smailwolf M3 / M3 Pro control HID interfaces (`usage_page=0xFF01`, `usage=0x0010`).
 pub fn discover_hid_devices() -> Result<Vec<HidDeviceInfo>, ProtocolError> {
     let api = HidApi::new().map_err(|e| ProtocolError::Io(format!("HID init failed: {e}")))?;
     let mut devices = Vec::new();
+    let mut seen_paths = HashSet::new();
 
     for dev in api.device_list() {
         let vid = dev.vendor_id();
         let pid = dev.product_id();
         let usage_page = dev.usage_page();
         let usage = dev.usage();
-        if !is_supported_hid_interface(vid, usage_page, usage) {
+        let path_str = dev.path().to_string_lossy().into_owned();
+
+        let mut matched = is_supported_hid_interface(vid, usage_page, usage);
+        #[cfg(target_os = "linux")]
+        if !matched && smailwolf_core::registry::SUPPORTED_VIDS.contains(&vid) {
+            matched = linux_sysfs_matches_control(&path_str);
+        }
+
+        if !matched || !seen_paths.insert(path_str.clone()) {
             continue;
         }
 
@@ -31,7 +59,6 @@ pub fn discover_hid_devices() -> Result<Vec<HidDeviceInfo>, ProtocolError> {
         let norm_name = normalize_product_name(&raw_name);
         let model_name = resolve_model_name(&raw_name, vid, pid);
         let is_wireless = infer_is_wireless(vid, pid, &raw_name);
-        let path_str = dev.path().to_string_lossy().into_owned();
 
         let (accessible, error) = match api.open_path(dev.path()) {
             Ok(_) => (true, String::new()),
@@ -47,8 +74,8 @@ pub fn discover_hid_devices() -> Result<Vec<HidDeviceInfo>, ProtocolError> {
             model_name,
             sensor: "PAW3311".to_string(),
             is_wireless,
-            usage_page,
-            usage,
+            usage_page: if usage_page == 0xFF01 { usage_page } else { 0xFF01 },
+            usage: if usage == 0x0010 { usage } else { 0x0010 },
             accessible,
             error,
         });
@@ -57,6 +84,11 @@ pub fn discover_hid_devices() -> Result<Vec<HidDeviceInfo>, ProtocolError> {
     // Prefer wired USB interface first when both USB cable and dongle are plugged in
     devices.sort_by_key(|d| if d.vid == VID_YJX_WIRED { 0 } else { 1 });
     Ok(devices)
+}
+
+/// Filter out unrelated reports (e.g. Report ID 0x05 mouse movement) on shared Linux hidraw nodes.
+fn is_control_report(slice: &[u8]) -> bool {
+    !slice.is_empty() && (slice[0] == REPORT_ID || slice.len() >= PACKET_SIZE - 1)
 }
 
 /// Live `hidapi` transport wrapping an opened HID control device.
@@ -75,16 +107,21 @@ impl HidApiTransport {
                 .into_iter()
                 .find(|d| d.path == path)
                 .ok_or_else(|| ProtocolError::NotConnected(format!("Device not found: {path}")))?
+        } else if let Some(accessible_dev) = devices.iter().find(|d| d.accessible).cloned() {
+            accessible_dev
+        } else if let Some(blocked) = devices.first() {
+            #[cfg(target_os = "linux")]
+            let hint = "Cài udev rule 99-smailwolf-hub.rules vào /etc/udev/rules.d/, chạy udevadm reload rồi rút đầu thu cắm lại.";
+            #[cfg(not(target_os = "linux"))]
+            let hint = "Hãy đóng app hãng hoặc tab Web Driver đang chiếm cổng HID rồi thử lại.";
+            return Err(ProtocolError::Io(format!(
+                "Đã thấy {} ({}) tại {} nhưng bị từ chối quyền mở ({}). {}",
+                blocked.model_name, blocked.vid_pid, blocked.path, blocked.error, hint
+            )));
         } else {
-            devices
-                .into_iter()
-                .find(|d| d.accessible)
-                .ok_or_else(|| {
-                    ProtocolError::NotConnected(
-                        "No Smailwolf M3 / M3 Pro device detected on USB or 2.4GHz dongle"
-                            .to_string(),
-                    )
-                })?
+            return Err(ProtocolError::NotConnected(
+                "No Smailwolf M3 / M3 Pro device detected on USB or 2.4GHz dongle".to_string(),
+            ));
         };
 
         if !target.accessible {
@@ -122,22 +159,43 @@ impl HidTransport for HidApiTransport {
         expected_opcode: u8,
         timeout_ms: i32,
     ) -> Result<Vec<u8>, ProtocolError> {
+        // Drain stale buffered packets (especially 1000Hz Report ID 0x05 mouse motion on Linux)
+        let mut buf = [0u8; PACKET_SIZE + 1];
+        for _ in 0..128 {
+            match self.device.read_timeout(&mut buf, 0) {
+                Ok(n) if n > 0 => {
+                    let slice = &buf[..n];
+                    if is_control_report(slice) {
+                        if let Some(evt) = parse_async_event(slice) {
+                            self.pending_async.push_back(evt);
+                        }
+                    }
+                }
+                _ => break,
+            }
+        }
+
         self.device
             .write(packet)
             .map_err(|e| ProtocolError::Io(format!("HID write failed: {e}")))?;
 
-        let mut buf = [0u8; PACKET_SIZE + 1];
-        for _ in 0..8 {
+        let deadline = Instant::now() + Duration::from_millis(timeout_ms.max(100) as u64);
+        while Instant::now() < deadline {
+            let rem_ms = deadline
+                .saturating_duration_since(Instant::now())
+                .as_millis()
+                .clamp(1, 50) as i32;
             let n = self
                 .device
-                .read_timeout(&mut buf, timeout_ms)
+                .read_timeout(&mut buf, rem_ms)
                 .map_err(|e| ProtocolError::Io(format!("HID read failed: {e}")))?;
             if n == 0 {
-                return Err(ProtocolError::Timeout(format!(
-                    "Timed out waiting for response 0x{expected_opcode:02X}"
-                )));
+                continue;
             }
             let slice = &buf[..n];
+            if !is_control_report(slice) {
+                continue;
+            }
             let payload = strip_report_id(slice);
             if payload.is_empty() {
                 continue;
@@ -151,7 +209,7 @@ impl HidTransport for HidApiTransport {
         }
 
         Err(ProtocolError::Timeout(format!(
-            "No matching response for opcode 0x{expected_opcode:02X}"
+            "Timed out waiting for response 0x{expected_opcode:02X}"
         )))
     }
 
@@ -170,13 +228,23 @@ impl HidTransport for HidApiTransport {
             return Ok(Some(evt));
         }
         let mut buf = [0u8; PACKET_SIZE + 1];
-        let n = self
-            .device
-            .read_timeout(&mut buf, timeout_ms)
-            .map_err(|e| ProtocolError::Io(format!("HID poll failed: {e}")))?;
-        if n == 0 {
-            return Ok(None);
+        for i in 0..64 {
+            let wait = if i == 0 { timeout_ms } else { 0 };
+            let n = self
+                .device
+                .read_timeout(&mut buf, wait)
+                .map_err(|e| ProtocolError::Io(format!("HID poll failed: {e}")))?;
+            if n == 0 {
+                return Ok(None);
+            }
+            let slice = &buf[..n];
+            if !is_control_report(slice) {
+                continue;
+            }
+            if let Some(evt) = parse_async_event(slice) {
+                return Ok(Some(evt));
+            }
         }
-        Ok(parse_async_event(&buf[..n]))
+        Ok(None)
     }
 }

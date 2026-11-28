@@ -103,6 +103,17 @@ fn emit_ui_event(app: &AppHandle, name: &str, data: Value) {
     );
 }
 
+fn is_udev_rule_installed() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::path::Path::new("/etc/udev/rules.d/99-smailwolf-hub.rules").is_file()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
 fn catalog_payload() -> Value {
     json!({
         "app_version": APP_VERSION,
@@ -110,6 +121,7 @@ fn catalog_payload() -> Value {
         "hid_keys": all_hid_key_labels(),
         "supported_models": supported_models(),
         "platform": std::env::consts::OS,
+        "udev_rule_installed": is_udev_rule_installed(),
     })
 }
 
@@ -336,7 +348,10 @@ fn handle_sync_rpc(app: &AppHandle, state: &AppState, action: &str, params: &Val
                 }
             }
         }
-        "scan_devices" => json!({ "devices": safe_discover_devices() }),
+        "scan_devices" => json!({
+            "devices": safe_discover_devices(),
+            "udev_rule_installed": is_udev_rule_installed(),
+        }),
         "enter_demo" => {
             inner.selected_device_path = None;
             inner.client = None;

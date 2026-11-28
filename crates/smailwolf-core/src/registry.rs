@@ -65,6 +65,60 @@ pub fn is_supported_hid_interface(vid: u16, usage_page: u16, usage: u16) -> bool
         && usage == CONTROL_USAGE
 }
 
+/// Inspect a raw USB HID Report Descriptor and return true if any Collection
+/// declares the target `(usage_page, usage)` pair.
+pub fn descriptor_has_usage(desc: &[u8], target_page: u16, target_usage: u16) -> bool {
+    let mut i = 0usize;
+    let mut usage_page: u16 = 0;
+    let mut local_usages: Vec<u16> = Vec::new();
+
+    while i < desc.len() {
+        let prefix = desc[i];
+        if prefix == 0xFE {
+            let Some(&data_len) = desc.get(i + 1) else {
+                break;
+            };
+            i = i.saturating_add(3 + usize::from(data_len));
+            continue;
+        }
+
+        let size_code = prefix & 0x03;
+        let data_len = if size_code == 3 { 4 } else { usize::from(size_code) };
+        let item_type = (prefix >> 2) & 0x03;
+        let tag = (prefix >> 4) & 0x0F;
+
+        if i + 1 + data_len > desc.len() {
+            break;
+        }
+
+        let mut val: u32 = 0;
+        for (shift_idx, &byte) in desc[i + 1..i + 1 + data_len].iter().enumerate() {
+            val |= u32::from(byte) << (8 * shift_idx);
+        }
+
+        match (item_type, tag) {
+            (1, 0) => usage_page = val as u16,              // Global Usage Page
+            (2, 0) => local_usages.push(val as u16),        // Local Usage
+            (0, 10) => {
+                // Main Collection
+                let matched = usage_page == target_page
+                    && (local_usages.first().copied() == Some(target_usage)
+                        || local_usages.contains(&target_usage));
+                if matched {
+                    return true;
+                }
+                local_usages.clear();
+            }
+            (0, 8 | 9 | 11) => local_usages.clear(), // Main Input / Output / Feature
+            _ => {}
+        }
+
+        i += 1 + data_len;
+    }
+
+    false
+}
+
 /// Infer whether the connected HID interface is a 2.4GHz wireless receiver or wired USB.
 pub fn infer_is_wireless(vid: u16, pid: u16, product_name: &str) -> bool {
     match vid {

@@ -374,6 +374,7 @@ body.view-editor .brand:hover {
 .mouse-svg-compact {
   width: 34px;
   height: 60px;
+  object-fit: contain;
   display: block;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
 }
@@ -638,7 +639,7 @@ body.view-editor .brand:hover {
 
 .mouse-photo-wrap {
   position: relative;
-  width: 143px;
+  width: 138px;
   height: 262px;
   display: inline-flex;
   align-items: center;
@@ -648,9 +649,15 @@ body.view-editor .brand:hover {
 .mouse-photo-img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
   filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.62));
   pointer-events: none;
+}
+
+.mouse-photo-wrap.mouse-photo-bottom {
+  width: 141px;
+  height: 262px;
 }
 
 .mouse-photo-overlay {
@@ -868,10 +875,6 @@ body.view-editor .brand:hover {
 .cat-heading:first-child { margin-top: 0; }
 
 /* DPI View */
-.mouse-photo-wrap.mouse-photo-bottom {
-  width: 136px;
-  height: 262px;
-}
 
 .dpi-grid {
   display: grid;
@@ -1462,23 +1465,34 @@ body.view-editor .workspace {
 .lobby-device-card[data-finish="sakura"] { --finish-glow: rgba(244, 114, 182, 0.42); }
 .lobby-device-card[data-finish="sunset"] { --finish-glow: rgba(251, 146, 60, 0.40); }
 
-.lobby-mouse-svg {
+.lobby-mouse-img {
   position: relative;
   z-index: 1;
   height: 100%;
   width: auto;
   max-width: 155px;
+  object-fit: contain;
   filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.65));
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.25s ease;
 }
 
-.lobby-device-card:hover .lobby-mouse-svg {
+.lobby-device-card:hover .lobby-mouse-img {
   transform: scale(1.045);
 }
 
-.lobby-device-card.is-offline .lobby-mouse-svg {
+.lobby-device-card.is-offline .lobby-mouse-img {
   opacity: 0.45;
   filter: grayscale(0.4) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
+}
+
+.lobby-device-card[data-finish="frost"] .lobby-mouse-img {
+  filter: brightness(1.18) contrast(0.95) drop-shadow(0 18px 26px rgba(241, 245, 249, 0.22));
+}
+.lobby-device-card[data-finish="sakura"] .lobby-mouse-img {
+  filter: sepia(0.25) hue-rotate(300deg) saturate(1.4) brightness(1.08) drop-shadow(0 18px 26px rgba(244, 114, 182, 0.28));
+}
+.lobby-device-card[data-finish="sunset"] .lobby-mouse-img {
+  filter: sepia(0.32) hue-rotate(340deg) saturate(1.5) brightness(1.06) drop-shadow(0 18px 26px rgba(251, 146, 60, 0.28));
 }
 
 .lobby-cta-pill {
