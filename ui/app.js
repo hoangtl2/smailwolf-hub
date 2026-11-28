@@ -72,7 +72,7 @@
       wallpaper: { ...DEFAULT_WALLPAPER },
       macros: [],
     },
-    catalog: { actions: [], hid_keys: [], supported_models: [], app_version: "0.1.0" },
+    catalog: { actions: [], hid_keys: [], supported_models: [], app_version: "0.1.0", platform: "windows", udev_rule_installed: true },
     page: "keys",
     selectedSlot: 0,
     keyTab: "system",
@@ -750,6 +750,11 @@
       `;
     }
 
+    const udevNotice =
+      store.catalog.platform === "linux" && !store.catalog.udev_rule_installed
+        ? `<div class="pill pill-err" style="border-radius:10px;padding:8px 12px;line-height:1.4;">${escHtml(m.udevTip)}</div>`
+        : "";
+
     const supportedHtml = (store.catalog.supported_models || [])
       .map((model) => `<span class="supported-chip">${escHtml(model.name)} (${escHtml(model.sensor)})</span>`)
       .join("");
@@ -765,6 +770,7 @@
       </div>
 
       ${listHtml}
+      ${udevNotice}
 
       <div>
         <div class="wp-section-label">${escHtml(m.supportedTitle)}</div>
@@ -822,6 +828,9 @@
     try {
       const res = await rpc("scan_devices");
       if (Array.isArray(res?.devices)) store.devices = res.devices;
+      if (typeof res?.udev_rule_installed === "boolean") {
+        store.catalog.udev_rule_installed = res.udev_rule_installed;
+      }
     } catch (err) {
       showToast(tr().errorPrefix + (err?.message || err), true);
     } finally {

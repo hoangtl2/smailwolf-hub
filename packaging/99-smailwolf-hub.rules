@@ -1,0 +1,4 @@
+# Smailwolf M3 / M3 Pro (YJX V348 HID endpoints)
+KERNEL=="hidraw*", ATTRS{idVendor}=="a8a4", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="a8a5", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="3837", MODE="0660", TAG+="uaccess"

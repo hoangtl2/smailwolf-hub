@@ -19,7 +19,10 @@ use smailwolf_core::protocol::{
     parse_mouse_info_response, parse_version_response, state_to_backup, strip_report_id,
     AsyncMouseEvent, MockTransport, YjxMouseClient,
 };
-use smailwolf_core::registry::{infer_is_wireless, is_supported_hid_interface, resolve_model_name};
+use smailwolf_core::registry::{
+    descriptor_has_usage, infer_is_wireless, is_supported_hid_interface, resolve_model_name,
+    CONTROL_USAGE, CONTROL_USAGE_PAGE,
+};
 
 fn temp_dir(name: &str) -> PathBuf {
     let nanos = SystemTime::now()
@@ -473,4 +476,47 @@ fn config_wallpaper_and_demo_session() {
     assert_eq!(demo.read_state().dpi_stages[1].x, 2000);
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+fn decode_hex(s: &str) -> Vec<u8> {
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+#[test]
+fn report_descriptor_detects_multi_collection_control_endpoint() {
+    // Exact 215-byte hidraw5 report descriptor captured from Smailwolf 2.4GHz USB receiver (a8a5:2255)
+    let hidraw5_desc = decode_hex(
+        "05010902a1010901a10085050509190129101500250195107501810205010930093116018026ff7f95027510810609381581257f950175088106050c0a380295018106c0c0\
+         05010906a10185029570750115002501050719002aff008102c0\
+         050c0901a101850319012aff03150126ff03950175108100c0\
+         05010980a1018504198129831500250195037501810295058101c0\
+         06abff0900a10185ab150026ff0019002aff00953d7508810219002aff00953d75089102c0\
+         0601ff0910a10185f0150026ff0019012908953f75088102190129089102c0",
+    );
+    assert!(descriptor_has_usage(
+        &hidraw5_desc,
+        CONTROL_USAGE_PAGE,
+        CONTROL_USAGE
+    ));
+
+    // Exact hidraw4 descriptor (usage_page=0xFF03, usage=0x0000) -> must NOT match control endpoint
+    let hidraw4_desc = decode_hex("0603ff0900a180850a150026ff00952075080900810209009102c0");
+    assert!(!descriptor_has_usage(
+        &hidraw4_desc,
+        CONTROL_USAGE_PAGE,
+        CONTROL_USAGE
+    ));
+
+    // Exact hidraw2 descriptor (keyboard usage_page=0x0001, usage=0x0006) -> must NOT match
+    let hidraw2_desc = decode_hex(
+        "05010906a101050719e029e71500250195087501810295017508810195057501050819012905910295017503910195067508150026ff00050719002aff008100c0",
+    );
+    assert!(!descriptor_has_usage(
+        &hidraw2_desc,
+        CONTROL_USAGE_PAGE,
+        CONTROL_USAGE
+    ));
 }
