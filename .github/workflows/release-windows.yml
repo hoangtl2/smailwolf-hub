@@ -1,0 +1,71 @@
+name: Build & Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows Installer & Portable EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run smailwolf-core unit tests
+        run: cargo test -p smailwolf-core --verbose
+
+      - name: Build Tauri v2 Windows bundles (EXE / NSIS / MSI)
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Stage release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $exe = "src-tauri/target/release/smailwolf-hub.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Missing built binary: $exe"
+          }
+          Copy-Item $exe "release-assets/Smailwolf-Hub-Windows-Portable.exe"
+          if (Test-Path "src-tauri/target/release/bundle/nsis") {
+            Get-ChildItem "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | ForEach-Object {
+              Copy-Item $_.FullName "release-assets/$($_.Name)"
+            }
+          }
+          if (Test-Path "src-tauri/target/release/bundle/msi") {
+            Get-ChildItem "src-tauri/target/release/bundle/msi" -Filter "*.msi" | ForEach-Object {
+              Copy-Item $_.FullName "release-assets/$($_.Name)"
+            }
+          }
+          Get-ChildItem release-assets
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: smailwolf-hub-windows
+          path: release-assets/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          body: |
+            ## 🖱️ Smailwolf Hub cho Windows (Smailwolf M3 / M3 Pro)
+
+            ### Người dùng Windows tải file nào?
+            - **Khuyên dùng (chạy ngay không cần cài):** `Smailwolf-Hub-Windows-Portable.exe`
+            - **Bản cài đặt có shortcut Start Menu:** `Smailwolf Hub_*_x64-setup.exe` (hoặc `.msi`)
+
+            > **Lưu ý:** Windows 10/11 đã có sẵn WebView2. Lần đầu mở file chưa ký số có thể hiện **Windows SmartScreen**, bấm **More info → Run anyway** để chạy bình thường. Kết nối chuột bằng **dây USB-C** hoặc **đầu thu 2.4GHz** (không chỉnh firmware qua Bluetooth).

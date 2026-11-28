@@ -1,0 +1,21 @@
+# Rust / Cargo build outputs
+/target/
+src-tauri/target/
+src-tauri/gen/
+
+# Packaged installers / executables
+*.exe
+*.msi
+*.AppImage
+*.deb
+*.rpm
+/release-assets/
+
+# Node / temporary tooling
+node_modules/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

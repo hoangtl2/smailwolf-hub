@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smailwolf Hub — M3 Pro</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-glass view-lobby">
+  <div class="bg-ambient" aria-hidden="true">
+    <div id="bg-preset-layer" class="bg-preset-layer wp-preset-m3-crimson"></div>
+    <div id="bg-custom-layer" class="bg-custom-layer" hidden></div>
+    <div id="bg-dim-layer" class="bg-dim-layer"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <button id="btn-back-lobby" class="back-lobby-btn" hidden>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          <span data-i18n="backToDevices">Thiết bị</span>
+        </button>
+
+        <div id="brand-home" class="brand" role="button" tabindex="0">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 120 96" width="34" height="27" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="swGoldFill" x1="12%" y1="0%" x2="88%" y2="100%">
+                  <stop offset="0%" stop-color="#fff4c4"/>
+                  <stop offset="35%" stop-color="#f3cf68"/>
+                  <stop offset="72%" stop-color="#d49532"/>
+                  <stop offset="100%" stop-color="#9e6416"/>
+                </linearGradient>
+              </defs>
+              <g fill="url(#swGoldFill)">
+                <polygon points="14,10 30,44 46,28"/>
+                <polygon points="106,10 90,44 74,28"/>
+                <path d="M24,34 L46,22 L60,34 L74,22 L96,34 L82,70 L66,86 L60,92 L54,86 L38,70 Z"/>
+              </g>
+              <polygon points="65,36 49,56 61,56 54,78 72,53 60,53" fill="#1b1124"/>
+            </svg>
+          </div>
+          <span class="brand-name">SMAILWOLF HUB</span>
+          <span class="brand-tag">M3 PRO</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="conn-pill" class="pill pill-muted">...</div>
+        <div id="battery-pill" class="pill pill-bat" hidden>100%</div>
+        <button id="btn-refresh" class="icon-btn" title="Refresh">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button id="btn-wallpaper" class="wp-trigger-btn" title="App Wallpaper">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="m21 15-5-5L5 21"/>
+          </svg>
+          <span id="wp-trigger-swatch" class="wp-trigger-swatch"></span>
+          <span data-i18n="wallpaperBtn">Hình nền</span>
+        </button>
+        <button id="btn-theme" class="seg-btn" title="Glass / Solid">Glass</button>
+        <button id="btn-lang" class="seg-btn" title="Tiếng Việt / English">VI</button>
+      </div>
+    </header>
+
+    <!-- Entry Device Lobby Stage -->
+    <main class="lobby-stage" id="lobby-stage">
+      <div class="loading-box">
+        <div class="spinner"></div>
+        <p data-i18n="connecting">Đang kết nối thiết bị...</p>
+      </div>
+    </main>
+
+    <!-- 3-Column Editor Workspace -->
+    <div class="workspace" id="editor-workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar-left">
+        <div class="device-card">
+          <div class="device-thumb" id="sidebar-thumb"></div>
+          <div class="device-meta">
+            <div class="device-title" id="sidebar-device-name">Smailwolf M3 Pro</div>
+            <div class="device-sub">
+              <span id="sidebar-bat">100%</span>
+              <span>·</span>
+              <span id="sidebar-mode">2.4GHz Wireless</span>
+            </div>
+            <div class="device-fw" id="sidebar-fw">fw v1.0.1 · PAW3311</div>
+          </div>
+        </div>
+
+        <div class="nav-section-label" data-i18n="navSection">Chuột</div>
+        <nav class="nav-list" id="nav-list"></nav>
+
+        <div class="sidebar-footer">
+          <button id="btn-demo-toggle" class="ghost-btn full-width"></button>
+        </div>
+      </aside>
+
+      <!-- Center Main Stage -->
+      <main class="main-stage" id="main-stage">
+        <div class="loading-box" id="loading-box">
+          <div class="spinner"></div>
+          <p data-i18n="connecting">Đang kết nối thiết bị...</p>
+        </div>
+      </main>
+
+      <!-- Right Sidebar -->
+      <aside class="sidebar-right">
+        <div class="right-title" data-i18n="profileHeader">Hồ sơ (Profile)</div>
+        <div class="profile-list" id="profile-list"></div>
+
+        <div class="telemetry-card">
+          <div class="telemetry-title" data-i18n="telemetryHeader">Thông số nhanh</div>
+          <div class="telemetry-grid" id="telemetry-grid"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Top-Right Wallpaper Studio Popover -->
+  <aside id="wallpaper-popover" class="wp-popover" hidden aria-label="Wallpaper settings"></aside>
+
+  <!-- Add Device Scanner Modal -->
+  <div id="add-device-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-card add-device-card" id="add-device-card"></div>
+  </div>
+
+  <!-- Toast & Confirmation Modal -->
+  <div id="toast-container" class="toast-container"></div>
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <h3 id="modal-title"></h3>
+      <p id="modal-body"></p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn-secondary"></button>
+        <button id="modal-confirm" class="btn-danger"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="mouse_svg.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

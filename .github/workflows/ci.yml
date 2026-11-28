@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-core:
+    name: Core Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run smailwolf-core unit tests
+        run: cargo test -p smailwolf-core --verbose
+
+  check-windows:
+    name: Windows Build Check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run smailwolf-core tests
+        run: cargo test -p smailwolf-core --verbose
+      - name: Check Tauri desktop host
+        run: cargo check --manifest-path src-tauri/Cargo.toml

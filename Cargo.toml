@@ -1,0 +1,4 @@
+[workspace]
+resolver = "2"
+members = ["crates/smailwolf-core", "src-tauri"]
+default-members = ["crates/smailwolf-core"]
